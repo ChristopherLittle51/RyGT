@@ -2777,7 +2777,7 @@ namespace RyGT
             SwitchWalker.Game = target;
             CustomEnvironment.ExeName = info.ExeName;
             pageNames = !ready ? new[] { "Game", "About" }
-                      : target == GameKind.GT7 ? new[] { "Game", "Display", "Graphics", "Shaders", "Controls", "Rig", "Account", "Trophies", "Online", "Advanced", "About" }
+                      : target == GameKind.GT7 ? new[] { "Game", "Display", "Graphics", "Shaders", "Controls", "Rig", "Account", "Trophies", "Online", "Mods", "Advanced", "About" }
                       : new[] { "Game", "Display", "Graphics", "Shaders", "Controls", "Advanced", "About" };
 
             // The sidebar: the game's logo, or its title as text.
@@ -2802,7 +2802,7 @@ namespace RyGT
             foreach (var name in pageNames)
             {
                 string page = name;
-                var item = new SidebarItem(page) { Width = 224 };
+                var item = new SidebarItem(page) { Width = 224, Height = pageNames.Length > 11 ? 35 : 38 };
                 item.Click += delegate { ShowSettings(page); };
                 sidebarParts.Add(item);
                 pageItems[page] = item;
@@ -2828,13 +2828,14 @@ namespace RyGT
                 else
                     BuildGtsPages(graphicsPage, pro, upscaling, frameGen);
                 BuildShadersPage(shadersPage);
+                if (target == GameKind.GT7) BuildModsPage(); // FEAT-GT7-917
                 if (target == GameKind.GT7) BuildRigPage(); // FEAT-GT7-793
             }
             BuildAboutPage(ready);
             if (ready) BuildAdvancedPage();
 
             // The setting helpers build label + drop-down rows; they become full-width rows here.
-            foreach (var pair in pages) if (pair.Key != "Advanced") Rowify(pair.Value); // the Advanced page lays out its own
+            foreach (var pair in pages) if (pair.Key != "Advanced" && pair.Key != "Mods") Rowify(pair.Value); // the Advanced page lays out its own
             // GT7: Rowify replaced the Graphics rows' panels: shows and hides them again (the multiplier).
             if (afterRowify != null) afterRowify();
             Dark.Apply(pagesHost);
@@ -3645,7 +3646,7 @@ namespace RyGT
             {
                 var item = pageItems[name];
                 item.Location = new Point(0, y);
-                if (!hiddenPages.Contains(name)) y += 40;
+                if (!hiddenPages.Contains(name)) y += pageNames.Length > 11 ? 36 : 40;
             }
         }
 

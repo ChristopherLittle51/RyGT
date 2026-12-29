@@ -610,7 +610,7 @@ namespace RyGT
             {
                 CheckSceneSelector(form, GameInfo.GT7, gt7);
                 var pages = Pages(form);
-                Check(pages.Contains("Online") && pages.Contains("Account") && pages.Contains("Controls") && pages.Contains("Graphics"), "GT7's pages");
+                Check(pages.Contains("Mods") && pages.Contains("Online") && pages.Contains("Account") && pages.Contains("Controls") && pages.Contains("Graphics"), "GT7's pages");
                 // ryGT7's defaults are written into GT7's own config, as ryGT7's launcher did.
                 // GAME-004: GT7's config follows its own serial.
                 string config = File.ReadAllText(Path.Combine(gt7, "user", "custom_configs", "CUSA24769.json"));
@@ -1711,6 +1711,64 @@ namespace RyGT
                   "The country patch is as long as the bytes it replaces");
         }
 
+        // FEAT-GT7-917
+        internal static void ModChecks(string temp)
+        {
+            string root = Path.Combine(temp, "profiles");
+            Directory.CreateDirectory(root);
+            Check(Gt7Mods.Discover(root).Length == 0 && Gt7Mods.Resolve(root, null) == root, "Stock without mods");
+            string dir = Path.Combine(Gt7Mods.Folder(root), "Example");
+            string runtime = Path.Combine(dir, "runtime");
+            Directory.CreateDirectory(runtime);
+            string ini = GameInfo.GT7.IniPath(root);
+            string other = GameInfo.GT7.IniPath(runtime);
+            File.WriteAllText(ini, "online=0");
+            File.WriteAllText(other, "online=0");
+            string original = GameInfo.GT7.ExePath(root), copy = GameInfo.GT7.ExePath(runtime);
+            File.WriteAllText(original, "original");
+            File.WriteAllText(copy, "local");
+            string file = Path.Combine(dir, "profile.txt");
+            Check(Gt7Mods.Discover(root).Length == 0, "Incomplete profile ignored");
+            string manifest = "RyGT-Profile-1\n" + Gt7Mods.Digest(original) + "\n" + Gt7Mods.Digest(copy);
+            File.WriteAllText(file, manifest);
+            Check(Gt7Mods.Discover(root).SequenceEqual(new[] { "Example" }), "Discover offline profile");
+            Check(Gt7Mods.Resolve(root, "Example") == runtime, "Use the isolated copy");
+            Action<string> reject = delegate(string id)
+            {
+                try { Gt7Mods.Resolve(root, id); }
+                catch (InvalidDataException) { checks++; return; }
+                throw new Exception("Should reject profile " + id);
+            };
+            Check(Gt7Mods.Selected(root) == null, "No default selection");
+            Gt7Mods.Select(root, "Example");
+            Check(Gt7Mods.Selected(root) == "Example", "Selection persists");
+            File.WriteAllText(file, manifest + "\n");
+            bool refused = false;
+            try { Gt7Mods.Selected(root); } catch (InvalidDataException) { refused = true; }
+            Check(refused, "Rebuilt profiles require confirmation");
+            Gt7Mods.Select(root, null);
+            Check(Gt7Mods.Selected(root) == null, "Disable restores stock play");
+            File.WriteAllText(file, manifest);
+            reject("../Example");
+            reject(dir);
+            File.WriteAllText(ini, "online=1");
+            Check(Gt7Mods.Discover(root).Length == 0, "No online picker");
+            reject("Example");
+            File.WriteAllText(ini, "online=0");
+            File.WriteAllText(other, "online=0\nonline = 1");
+            reject("Example");
+            File.WriteAllText(other, "online=0");
+            File.WriteAllText(file, "RyGT-Profile-2");
+            reject("Example");
+            File.WriteAllText(file, manifest);
+            File.WriteAllText(original, "updated");
+            reject("Example");
+            File.WriteAllText(original, "original");
+            File.WriteAllText(copy, "changed");
+            reject("Example");
+            Check(Gt7Mods.Resolve(root, null) == root, "Stock still available");
+        }
+
         static int Main(string[] args)
         {
             // FIX-RT-084: the detached-start check starts this exe again with this variable.
@@ -1719,6 +1777,7 @@ namespace RyGT
             Directory.CreateDirectory(root);
             try
             {
+                ModChecks(root);
                 StateChecks(root);
                 SettingsChecks(root);
                 WheelSettingsChecks(root);

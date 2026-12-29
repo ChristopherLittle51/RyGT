@@ -1596,6 +1596,8 @@ namespace RyGT
                 return;
             }
             if (!ConfirmPageFile()) return; // FEAT-RT-080
+            // FEAT-GT7-917: apply the selection in Settings > Mods after normal setup.
+            string playRoot = root;
             // The one-time steps below can take minutes (copying shaders, preparing them), so they run
             // beside the window, which keeps showing their progress.
             busy = true;
@@ -1623,6 +1625,7 @@ namespace RyGT
                     UsePortableShaderCache();
                     ConfigureGT7();
                     settings.Save();
+                    playRoot = Gt7Mods.Resolve(root, Gt7Mods.Selected(root));
                     prepared = true;
                 }
                 catch (OperationCanceledException e) { cancelled = true; Log(e.Message); }
@@ -1638,7 +1641,7 @@ namespace RyGT
                     if (playDumpProblem != null) ShowRedumpHint(playDumpProblem);
                     if (prepared)
                     {
-                        StartGameGt7(root, ReportStartFailure);
+                        StartGameGt7(playRoot, root, ReportStartFailure);
                         status.Text = "GT7 is starting. Logs: logs\\stdout.log and logs\\stderr.log.";
                     }
                     else status.Text = "Could not prepare GT7. See the log.";
@@ -1651,11 +1654,11 @@ namespace RyGT
 
         /// Starts GT7.exe once, with session log rotation; after a GPU device loss it is not started
         /// again (FIX-GTS-491), the setup log says so.
-        static void StartGameGt7(string root, Action<string> failed)
+        static void StartGameGt7(string root, string launcherRoot, Action<string> failed)
         {
             string exe = GameInfo.GT7.ExePath(root); // FEAT-RT-082
             // Folders set up by an earlier launcher get the icon and the Windows subsystem now.
-            try { if (!GameExe.IsPrepared(exe)) GameExe.PrepareGt7(exe); } catch { }
+            try { if (root == launcherRoot && !GameExe.IsPrepared(exe)) GameExe.PrepareGt7(exe); } catch { }
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string logDirectory;
@@ -1694,17 +1697,17 @@ namespace RyGT
                     // up (GT Sport's are above 0xf000000000, the renderer's default); kept in a
                     // renderer region, the CPU saw stale data and culled the whole rear-view mirror.
                     start.EnvironmentVariables["RYGT_NATIVE_INPLACE_FROM"] = "e000000000";
-                    SetRaceFrameRate(start.EnvironmentVariables, OfferedRaceFrameRate(GpuSetting(root, "race_fps_lock")));
+                    SetRaceFrameRate(start.EnvironmentVariables, OfferedRaceFrameRate(GpuSetting(launcherRoot, "race_fps_lock")));
                     // Shader cache size from the Graphics page. (FIX-RT-037: the AMD graphics fix is no
                     // longer set from the old setting; the switch stays on the Advanced page for tests.)
-                    start.EnvironmentVariables["RYGT_DRIVER_CACHE_MAX_MB"] = DriverCacheMaxMb(root).ToString();
+                    start.EnvironmentVariables["RYGT_DRIVER_CACHE_MAX_MB"] = DriverCacheMaxMb(launcherRoot).ToString();
                     // PERF-GT7-111/117 from the Graphics page: each shader translation leaves a record
                     // (shaders\<serial>.manifest) and its code (shaders\<serial>.capture, this PC's only);
                     // at start, the ones the shader store lacks (after a renderer update) are translated
                     // again in the background, so the races after an update start as warm ones.
                     // Only when checked (like the compile pack below): a launcher script that
                     // sets them itself keeps its setting.
-                    if (GpuSetting(root, "shader_pretranslate") is bool && (bool)GpuSetting(root, "shader_pretranslate"))
+                    if (GpuSetting(launcherRoot, "shader_pretranslate") is bool && (bool)GpuSetting(launcherRoot, "shader_pretranslate"))
                     {
                         start.EnvironmentVariables["RYGT_MANIFEST_RECORD"] = "1";
                         start.EnvironmentVariables["RYGT_MANIFEST_PRETRANSLATE"] = "1";
@@ -1713,45 +1716,45 @@ namespace RyGT
                     if (!start.EnvironmentVariables.ContainsKey("SHADGT_DLSSG_FRAMES"))
                         start.EnvironmentVariables["SHADGT_DLSSG_FRAMES"] = DlssgFrames(root).ToString();
                     if (!start.EnvironmentVariables.ContainsKey("SHADGT_UPSCALE_QUALITY"))
-                        start.EnvironmentVariables["SHADGT_UPSCALE_QUALITY"] = GpuSetting(root, "upscale_quality") as string ?? "auto";
+                        start.EnvironmentVariables["SHADGT_UPSCALE_QUALITY"] = GpuSetting(launcherRoot, "upscale_quality") as string ?? "auto";
                     // FEAT-SGT-400 from the Shaders page: the preparation tour. On, the renderer runs it with a
                     // new shader store only (FEAT-SGT-322); off sets nothing, which is off, so the Advanced page
                     // can still force it on.
-                    if (GpuSetting(root, "prepare_shaders") is bool && (bool)GpuSetting(root, "prepare_shaders") &&
+                    if (GpuSetting(launcherRoot, "prepare_shaders") is bool && (bool)GpuSetting(launcherRoot, "prepare_shaders") &&
                         !start.EnvironmentVariables.ContainsKey("SHADGT_PREPARE_SHADERS"))
                         start.EnvironmentVariables["SHADGT_PREPARE_SHADERS"] = "auto";
                     // Texture sharpness from the Graphics page (detail levels added to every sampler's bias).
-                    start.EnvironmentVariables["RYGT_TEXTURE_LOD_BIAS"] = GpuSetting(root, "texture_lod_bias") as string ?? "0";
+                    start.EnvironmentVariables["RYGT_TEXTURE_LOD_BIAS"] = GpuSetting(launcherRoot, "texture_lod_bias") as string ?? "0";
                     // FEAT-SGT-476: shadow distance from the Graphics page; the game default sets nothing.
-                    string shadowRange = GpuSetting(root, "shadow_range") as string;
+                    string shadowRange = GpuSetting(launcherRoot, "shadow_range") as string;
                     if (!string.IsNullOrEmpty(shadowRange) && shadowRange != "1")
                         start.EnvironmentVariables["SHADGT_GT7_SHADOW_RANGE"] = shadowRange;
                     // FEAT-SGT-477: shadow resolution from the Graphics page; the game default sets nothing.
-                    string shadowMapSize = GpuSetting(root, "shadow_map_size") as string;
+                    string shadowMapSize = GpuSetting(launcherRoot, "shadow_map_size") as string;
                     if (shadowMapSize == "2048" || shadowMapSize == "4096" || shadowMapSize == "8192")
                         start.EnvironmentVariables["SHADGT_GT7_SHADOW_MAP_SIZE"] = shadowMapSize;
                     // FEAT-GT7-322: no spectators, from the Graphics page; on sets nothing.
-                    object noSpectators = GpuSetting(root, "no_spectators");
+                    object noSpectators = GpuSetting(launcherRoot, "no_spectators");
                     if (noSpectators is bool && (bool)noSpectators)
                         start.EnvironmentVariables["SHADGT_GT7_NO_SPECTATORS"] = "1";
                     // FEAT-RT-032: the game language from the Display page (a PS4 language id). Never
                     // chosen: nothing is set, so an RTY_SYSTEM_LANGUAGE set by hand still applies.
-                    string language = GameSetting(root, "General", "system_language") as string;
+                    string language = GameSetting(launcherRoot, "General", "system_language") as string;
                     if (!string.IsNullOrEmpty(language)) start.EnvironmentVariables["RYGT_SYSTEM_LANGUAGE"] = language;
                     // FEAT-GT7-181: DLSS texture detail from the Graphics page. Reduced: the bias without its -1;
                     // Off: no bias; Full sets nothing. A renderer without these switches ignores them.
                     string dlssBias, dlssExtra;
-                    DlssDetailVariables(GpuSetting(root, "dlss_texture_detail") as string, out dlssBias, out dlssExtra);
+                    DlssDetailVariables(GpuSetting(launcherRoot, "dlss_texture_detail") as string, out dlssBias, out dlssExtra);
                     if (dlssBias != null) start.EnvironmentVariables["RYGT_DLSS_TEMPORAL_MIP_BIAS"] = dlssBias;
                     if (dlssExtra != null) start.EnvironmentVariables["RYGT_DLSS_TEMPORAL_MIP_EXTRA"] = dlssExtra;
                     // FEAT-GTS-254: the Advanced page's switches and other variables last, so they win.
                     TrophyStore.ApplyEnvironment(root, start);
-                    var customEnv = new Settings(GameInfo.GT7.IniPath(root)).Env;
-                    ConfigureDisplayLaunch(start, root, GameInfo.GT7, customEnv);
+                    var customEnv = new Settings(GameInfo.GT7.IniPath(launcherRoot)).Env;
+                    ConfigureDisplayLaunch(start, launcherRoot, GameInfo.GT7, customEnv);
                     // FIX-RT-063: each one by name and value, so a bug report's setup.log shows them.
                     string customLine = CustomEnvironment.Describe(customEnv);
                     if (customLine != null) AppendSetupLog(root, GameInfo.GT7.TitleId, customLine);
-                    RigPrograms.Starting(root, customEnv, line => AppendSetupLog(root, GameInfo.GT7.TitleId, line)); // FEAT-GT7-793
+                    RigPrograms.Starting(launcherRoot, customEnv, line => AppendSetupLog(root, GameInfo.GT7.TitleId, line)); // FEAT-GT7-793
                     // FIX-RT-084: not as the launcher's child, so Discord finds the game.
                     started = DetachedStart.Start(start, line => AppendSetupLog(root, GameInfo.GT7.TitleId, line));
                 }

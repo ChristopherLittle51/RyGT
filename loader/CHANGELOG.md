@@ -9,6 +9,8 @@ release here and `Version.cs` disagree.
 
 ## Unreleased
 
+* FEAT-GT7-917: Settings > Mods hosts trusted mod panels and remembers the enabled offline profile for Play.
+
 * FEAT-GT7-317: GT7's Race frame rate (Graphics page and RecompLauncher) also offers 90, 120, 144 and 240 fps.
   Above 60 the race is worked out anew for every picture (`SHADGT_RACE_RATE`), so it needs a fast processor.
   Experimental, for offline races in GT7 1.71; a line under the setting says so.

@@ -119,3 +119,18 @@ and says where each feature lives now. FEAT-GTS-291 (0.3.1) gave it its own name
 - Controls: done (FEAT-RT-062). One page and one controller settings file for both games; see the Controls row.
 - Packaging: done (FEAT-RT-006). The RyGTS package carries GT7's files too (libSceTextToSpeech.prx,
   patches\CUSA24769.xml, the server), so one package serves both games and GT7 folders update from it.
+
+## Offline GT7 mod profiles (FEAT-GT7-917)
+
+A mod prepares a private copy in `mods/CUSA24769/<id>/runtime` beside the launcher.
+Use 1–48 ASCII letters, digits, underscores or hyphens, starting with a letter or digit.
+Write `profile.txt` next to the runtime directory last. Its three lines are
+`RyGT-Profile-1`, the lowercase SHA-256 of the original game executable and the
+lowercase SHA-256 of the private Gran Turismo 7.exe. Both installations need
+`online=0` in CUSA24769.RyGT.ini. Keep saves and settings separate.
+
+Play defaults to regular GT7. [Settings → Mods](MODS.md) enables one profile to use its executable and working
+directory after normal setup. Rebuild it after game or runtime updates. Hashes detect
+stale builds. They cannot authenticate a mod or its DLLs. Treat the entire profile as
+executable software. Distribute only the mod's source or installer. Never share a
+prepared runtime, which contains private settings, saves and game files.

@@ -1,3 +1,34 @@
+# RyGT · offline Mods proof of concept
+
+This fork of [RyGT-Team/RyGT](https://github.com/RyGT-Team/RyGT) adds **Settings → Mods**
+to the GT7 launcher. The first independent panel is [GT7Music](https://github.com/ChristopherLittle51/GT7Music).
+The launcher has no music-specific code. Mod authors can supply their own WinForms
+controls and profile preparation logic. See the [v1 mod contract](loader/MODS.md).
+
+This is a prototype based on upstream `2bf2ac8e`. Expect limited maintenance.
+Contributors are welcome to adapt the launcher integration or implement the same
+contract in another build. No upstream PR has been submitted.
+
+## Try it
+
+1. Start with a working offline GT7 installation. Keep a separate test copy.
+2. In a Windows checkout of this fork, run `loader\build.cmd out` from the
+   repository root. Copy the resulting `RyGTLauncher.exe` into the test copy.
+   The stock launcher does not include this menu. An upstream update can replace it.
+3. Install the mod following its own instructions. In GT7 Settings, open **Mods**,
+   choose the mod, click **Configure**, then apply its settings and click **Enable**.
+4. Return home and press **Play**. **Disable mods** restores the normal game.
+   Only one complete offline profile can be active at a time. Saves are separate.
+
+**Trust matters.** A panel runs with the launcher's permissions. A profile runs its
+own local executable and libraries. Review the source and only use trusted builds.
+No game, music or private profile is included in the changes to this fork.
+
+The upstream project documentation follows.
+
+---
+
+
 # RyGT
 
 <h1 align="center">
